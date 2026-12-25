@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Notice Board</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2f6fde; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { margin-bottom: .25rem; }
+  .sub { opacity: .7; margin-top: 0; }
+  form { display: grid; gap: .5rem; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+  input, textarea, select, button { font: inherit; padding: .5rem; border-radius: .35rem; border: 1px solid var(--line); }
+  button { background: var(--accent); color: #fff; border: 0; cursor: pointer; }
+  ul { list-style: none; padding: 0; }
+  li { border-bottom: 1px solid var(--line); padding: .75rem 0; }
+  .meta { font-size: .8rem; opacity: .7; display: flex; gap: .75rem; align-items: center; }
+  .meta button { background: none; color: inherit; border: 1px solid var(--line); padding: .1rem .5rem; }
+  #error { color: #c0392b; min-height: 1.5rem; margin: 0; }
+</style>
+</head>
+<body>
+<h1>Campus Notice Board</h1>
+<p class="sub">Version <span id="version">?</span><span id="owner"></span></p>
+<form id="form">
+  <input id="title" placeholder="Title" maxlength="120" required>
+  <textarea id="body" placeholder="What is the notice about?" maxlength="2000" rows="3" required></textarea>
+  <select id="category">
+    <option value="general">General</option>
+    <option value="academic">Academic</option>
+    <option value="event">Event</option>
+    <option value="lost-found">Lost &amp; found</option>
+  </select>
+  <button type="submit">Post notice</button>
+  <p id="error" role="alert"></p>
+</form>
+<ul id="list"></ul>
+<script>
+async function showNotices() {
+  const answer = await fetch('/api/notices');
+  const data = await answer.json();
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  for (const notice of data.notices) {
+    list.append(makeItem(notice));
+  }
+}
+
+function makeItem(notice) {
+  const title = document.createElement('strong');
+  title.textContent = notice.title;
+
+  const body = document.createElement('div');
+  body.textContent = notice.body;
+
+  const info = document.createElement('span');
+  info.textContent = notice.category + ' - ' + new Date(notice.created_at).toLocaleString();
+
+  const button = document.createElement('button');
+  button.textContent = 'Delete';
+  button.onclick = async function () {
+    await fetch('/api/notices/' + notice.id, { method: 'DELETE' });
+    showNotices();
+  };
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.append(info, button);
+
+  const item = document.createElement('li');
+  item.append(title, body, meta);
+  return item;
+}
+
+async function addNotice(event) {
+  event.preventDefault();
+  const notice = {
+    title: document.getElementById('title').value,
+    body: document.getElementById('body').value,
+    category: document.getElementById('category').value
+  };
+  const answer = await fetch('/api/notices', { method: 'POST', body: JSON.stringify(notice) });
+  const data = await answer.json();
+  if (answer.ok) {
+    document.getElementById('error').textContent = '';
+    document.getElementById('form').reset();
+    showNotices();
+  } else {
+    document.getElementById('error').textContent = data.error;
+  }
+}
+
+async function showVersion() {
+  const answer = await fetch('/version');
+  const data = await answer.json();
+  document.getElementById('version').textContent = data.version;
+  if (data.owner) {
+    document.getElementById('owner').textContent = ' - ' + data.owner;
+  }
+}
+
+document.getElementById('form').onsubmit = addNotice;
+showVersion();
+showNotices();
+</script>
+</body>
+</html>
